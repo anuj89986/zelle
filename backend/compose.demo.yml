@@ -1,0 +1,38 @@
+x-process: &process
+  build: .
+  env_file: .env.demo
+  environment:
+    DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:?use --env-file .env.demo}@demo-db:5432/postgres
+  depends_on:
+    demo-db: {condition: service_healthy}
+    demo-redis: {condition: service_started}
+services:
+  demo-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 3s
+      retries: 20
+    volumes:
+      - demo-data:/var/lib/postgresql/data
+      - ./scripts/demo.sql:/docker-entrypoint-initdb.d/0000_demo.sql:ro
+      - ./supabase/migrations/0001_core.sql:/docker-entrypoint-initdb.d/0001_core.sql:ro
+      - ./supabase/migrations/0002_crm.sql:/docker-entrypoint-initdb.d/0002_crm.sql:ro
+      - ./supabase/migrations/0003_delivery.sql:/docker-entrypoint-initdb.d/0003_delivery.sql:ro
+      - ./supabase/migrations/0004_reply.sql:/docker-entrypoint-initdb.d/0004_reply.sql:ro
+      - ./supabase/migrations/0005_booking.sql:/docker-entrypoint-initdb.d/0005_booking.sql:ro
+      - ./supabase/migrations/0006_recall.sql:/docker-entrypoint-initdb.d/0006_recall.sql:ro
+      - ./supabase/migrations/0007_metrics.sql:/docker-entrypoint-initdb.d/0007_metrics.sql:ro
+  demo-redis:
+    image: redis:7-alpine
+    command: ["redis-server","--appendonly","yes","--maxmemory-policy","noeviction"]
+  api:
+    <<: *process
+    ports: ["127.0.0.1:3000:3000"]
+  worker:
+    <<: *process
+    command: ["node","dist/app/worker.js"]
+volumes:
+  demo-data:

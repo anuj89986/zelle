@@ -11,7 +11,7 @@ export function bull(url: string, log: Logger) {
   const producers = new Map<QueueName, Queue>();
   const onError = () => log.error("Queue connection error");
   const port: QueuePort = {
-    async add(name, data) {
+    async add(name, data, delay = 0) {
       let queue = producers.get(name);
       if (!queue) {
         queue = new Queue(name, {
@@ -21,7 +21,10 @@ export function bull(url: string, log: Logger) {
         queue.on("error", onError);
         producers.set(name, queue);
       }
-      const job = await queue.add("process", data, { jobId: data.rawEventId });
+      const job = await queue.add("process", data, {
+        delay,
+        jobId: data.rawEventId,
+      });
       return (await job.getState()) === "failed" ? "failed" : "queued";
     },
   };
@@ -30,23 +33,30 @@ export function bull(url: string, log: Logger) {
     async close() {
       await Promise.all([...producers.values()].map((q) => q.close()));
     },
-    consume(process: (data: unknown) => Promise<void>) {
+    consume(
+      process: (data: unknown) => Promise<void>,
+      name: QueueName = "inbound",
+    ) {
       const worker = new Worker(
-        "inbound",
+        name,
         async (job) => {
           try {
             await process(job.data);
           } catch {
-            throw Error("Inbound processing failed");
+            throw Error("Job processing failed");
           }
         },
-        { connection: { url, maxRetriesPerRequest: null }, concurrency: 20 },
+        {
+          connection: { url, maxRetriesPerRequest: null },
+          concurrency: name === "inbound" ? 1 : 5,
+          limiter: { max: 10, duration: 1000 },
+        },
       );
       worker.on("error", onError);
       worker.on("failed", (job) =>
         log.warn(
           { id: job?.id, attempt: job?.attemptsMade },
-          "Inbound attempt failed",
+          "Job attempt failed",
         ),
       );
       return worker;

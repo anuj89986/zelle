@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { services } from "../src/app/container.js";
 import { server } from "../src/app/server.js";
 import { envSchema } from "../src/config/env.js";
@@ -21,7 +21,8 @@ export async function fixture() {
 create table auth.users(id uuid primary key);
 insert into auth.users values('${owner}'),('${other}');
 create function auth.uid() returns uuid language sql as $$select '${other}'::uuid$$;`);
-  await db.exec(await readFile("supabase/migrations/0001_core.sql", "utf8"));
+  for (const file of (await readdir("supabase/migrations")).sort())
+    await db.exec(await readFile("supabase/migrations/" + file, "utf8"));
   const deps = services(
     db,
     {
@@ -34,6 +35,7 @@ create function auth.uid() returns uuid language sql as $$select '${other}'::uui
       },
     },
     envSchema.parse(testEnv),
+    (fn) => db.transaction((tx) => fn(tx)),
   );
   const app = server(envSchema.parse(testEnv), {
     ...deps,

@@ -1,0 +1,60 @@
+{
+  "name": "Juniper Demo Dental",
+  "settings": {
+    "timezone": "Asia/Kolkata",
+    "days": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "open": 9,
+    "close": 18,
+    "duration": 30,
+    "holidays": [],
+    "questions": [
+      "What treatment interests you?",
+      "Which day suits you?"
+    ],
+    "afterHours": "We reopen at 9 am on clinic days.",
+    "sequence": [
+      {
+        "minutes": 1440,
+        "text": "Would you like help finding a time?"
+      }
+    ],
+    "fallback": [
+      "sms"
+    ],
+    "templates": [
+      "appointment_reminder"
+    ],
+    "prompt": "Help patients of Juniper Demo Dental. Never diagnose."
+  },
+  "knowledge": [
+    {
+      "kind": "service",
+      "title": "Cleaning",
+      "answer": "Routine dental cleaning in INR",
+      "price": 900
+    },
+    {
+      "kind": "pricing",
+      "title": "Consultation",
+      "answer": "Initial consultation in INR",
+      "price": 500
+    },
+    {
+      "kind": "faq",
+      "title": "Where are you?",
+      "answer": "12 Fictional Lane near Demo Park."
+    }
+  ],
+  "features": [
+    "auto_book",
+    "instant_reply",
+    "handoff_recall"
+  ]
+}

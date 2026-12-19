@@ -10,7 +10,11 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "dev:worker": "tsx watch src/app/worker.ts",
-    "worker": "node dist/app/worker.js"
+    "worker": "node dist/app/worker.js",
+    "seed": "node scripts/onboard.mjs --demo",
+    "onboard": "node scripts/onboard.mjs",
+    "docs": "npm run build && node scripts/docs.mjs",
+    "demo:env": "node scripts/demo-env.mjs"
   },
   "keywords": [],
   "author": "",

@@ -8,9 +8,9 @@ export function gatewayRepo(db: Database) {
       await db.query(
         `with saved as (
 insert into raw_events(tenant_id,channel_id,external_id,payload)
-select $1,"channelId","externalId",payload from jsonb_to_recordset($2::jsonb)
-as item("channelId" uuid,"externalId" text,payload jsonb)
-order by "channelId","externalId"
+select $1,(item->>'channelId')::uuid,item->>'externalId',item->'payload'
+from jsonb_array_elements($2::jsonb) with ordinality as a(item,ord) order by ord
+
 on conflict(tenant_id,channel_id,external_id) do nothing returning id,tenant_id)
 insert into outbox(tenant_id,raw_event_id) select tenant_id,id from saved`,
         [tenantId, JSON.stringify(items)],
@@ -20,8 +20,9 @@ insert into outbox(tenant_id,raw_event_id) select tenant_id,id from saved`,
     async lease() {
       return (
         await db.query<Inbound>(`update outbox set attempts=attempts+1,available_at=now()+interval '30 seconds'
-where id in (select id from outbox where completed_at is null and failed_at is null and available_at<=now()
-order by available_at limit 50 for update skip locked)
+where id in (select o.id from outbox o where o.completed_at is null and o.failed_at is null and o.available_at<=now()
+and not exists(select 1 from outbox p where p.tenant_id=o.tenant_id and p.completed_at is null and p.failed_at is null and p.position<o.position)
+order by o.position limit 50 for update skip locked)
 returning tenant_id as "tenantId",raw_event_id as "rawEventId"`)
       ).rows;
     },

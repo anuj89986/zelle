@@ -86,7 +86,10 @@ test("duplicate web requests create one record, recover after queue loss, proces
   await expect(handle({ ...jobs[0], tenantId: other })).rejects.toThrow();
   await handle(jobs[0]);
   await handle(jobs[0]);
-  expect((await f.db.query("select * from events")).rows).toHaveLength(1);
+  expect(
+    (await f.db.query("select * from events where type='inbound.processed'"))
+      .rows,
+  ).toHaveLength(1);
   await expect(f.db.query("delete from events")).rejects.toThrow();
   expect(
     (await f.db.query("select * from outbox where completed_at is null")).rows,
@@ -110,9 +113,10 @@ test("signed Meta batch deduplicates messages and records terminal failures", as
     ],
   };
   expect((await send(body, "meta", "meta")).statusCode).toBe(200);
-  expect(await dispatch(gatewayRepo(f.db), { add: async () => "failed" })).toBe(
-    2,
-  );
+  for (let n = 0; n < 2; n++)
+    expect(
+      await dispatch(gatewayRepo(f.db), { add: async () => "failed" }),
+    ).toBe(1);
   expect(
     (await f.db.query("select * from outbox where failed_at is not null")).rows,
   ).toHaveLength(2);
